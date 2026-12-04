@@ -66,7 +66,21 @@ The GO analysis was ultimately performed from `04_deseq2` so that the DESeq2 res
 
 ## 2. Software
 
-I used a conda environment called `rnaseq`.
+I created and used a conda environment called `rnaseq`.
+
+```bash
+conda create -n rnaseq \
+-c conda-forge \
+-c bioconda \
+fastqc \
+multiqc \
+star \
+samtools \
+subread \
+-y
+```
+
+The environment was activated with:
 
 ```bash
 conda activate rnaseq
@@ -212,6 +226,24 @@ multiqc \
   -o .
 ```
 
+The job was submitted with:
+
+```bash
+sbatch fastqc_raw.qsh
+```
+
+I confirmed that all 12 FASTQ files generated FastQC reports:
+
+```bash
+find fastqc_output -name "*_fastqc.html" | wc -l
+```
+
+Output:
+
+```text
+12
+```
+
 ### Raw-Read MultiQC Report
 
 ```text
@@ -283,7 +315,13 @@ STAR \
   --sjdbOverhang 149
 ```
 
-The index was stored in:
+The job was submitted with:
+
+```bash
+sbatch star_index.qsh
+```
+
+The STAR index was stored in:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Star_index
@@ -349,6 +387,12 @@ multiqc . \
   -n mapping_multiqc_report.html
 ```
 
+The job was submitted with:
+
+```bash
+sbatch star_mapping.qsh
+```
+
 BAM integrity was checked using:
 
 ```bash
@@ -377,15 +421,30 @@ BAM index files (`.bam.bai`) were also generated.
 
 ---
 
-## 9. Mapping MultiQC
+## 9. samtools Statistics and Mapping MultiQC
 
-The mapping MultiQC report was:
+`samtools stats` was generated for every BAM.
+
+Full paths:
+
+```text
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep1.samtools.stats.txt
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep2.samtools.stats.txt
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep3.samtools.stats.txt
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep1.samtools.stats.txt
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep2.samtools.stats.txt
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep3.samtools.stats.txt
+```
+
+These statistics were combined with the mapping outputs using MultiQC.
+
+Mapping MultiQC report:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/mapping_multiqc/mapping_multiqc_report.html
 ```
 
-`samtools stats` files were also generated for every sample.
+For the unique, multimapped, and unmapped fractions requested in the reflection, I used the STAR `Log.final.out` statistics.
 
 ---
 
@@ -420,7 +479,7 @@ Working directory:
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts
 ```
 
-featureCounts was run using:
+featureCounts SLURM script:
 
 ```bash
 #!/bin/bash
@@ -463,6 +522,12 @@ multiqc . \
   -n featurecounts_multiqc_report.html
 ```
 
+The job was submitted with:
+
+```bash
+sbatch featurecounts.qsh
+```
+
 The library was treated as reverse stranded using:
 
 ```text
@@ -479,13 +544,13 @@ Counts matrix:
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts/combined.counts.txt
 ```
 
-Summary:
+featureCounts summary:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts/combined.counts.txt.summary
 ```
 
-MultiQC:
+featureCounts MultiQC:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts/featurecounts_multiqc/featurecounts_multiqc_report.html
@@ -526,7 +591,9 @@ The assignment rates were high and consistent across all six samples.
 Working directory:
 
 ```r
-setwd("/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2")
+setwd(
+  "/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2"
+)
 ```
 
 The featureCounts matrix was loaded with:
@@ -664,26 +731,6 @@ head(
 )
 ```
 
-I searched for COR, CBF, and DREB genes using:
-
-```r
-res_df[
-  grepl(
-    "CBF|COR|DREB",
-    res_df$SYMBOL,
-    ignore.case = TRUE
-  ),
-  c(
-    "TAIR",
-    "SYMBOL",
-    "GENENAME",
-    "baseMean",
-    "log2FoldChange",
-    "padj"
-  )
-]
-```
-
 Annotated results were saved as:
 
 ```r
@@ -699,7 +746,7 @@ Significant annotated results were saved as:
 ```r
 sig_annotated <- res_df[
   !is.na(res_df$padj) &
-  res_df$padj < 0.05,
+    res_df$padj < 0.05,
 ]
 
 write.csv(
@@ -756,48 +803,60 @@ Normalized counts:
 
 ---
 
-## 17. CBF and COR Cold-Response Genes
+## 17. COR and CBF Genes Among the Top 200 DEGs
 
-| TAIR ID | Annotation Symbol | log2 Fold Change | padj | Direction |
-|---|---|---:|---:|---|
-| AT4G25490 | ATCBF1 | 9.371 | 2.84 × 10^-87 | Up |
-| AT4G25470 | ATCBF2 | 9.487 | 0 | Up |
-| AT4G25480 | ATCBF3 | 9.628 | 1.54 × 10^-109 | Up |
-| AT5G51990 | CBF4 | 8.761 | 2.22 × 10^-58 | Up |
-| AT1G20440 | AtCOR47 | 2.216 | 0 | Up |
-| AT2G42530 | COR15B | 3.943 | 4.43 × 10^-43 | Up |
-| AT2G42540 | AtCOR15A | 1.548 | 1.99 × 10^-11 | Up |
+The reflection specifically asked me to examine the **top 200 DEGs**, rather than only the top 20.
 
-All of these selected cold-response genes were significantly upregulated after 3 h of cold treatment.
+I selected significant genes, sorted them by adjusted p-value, and kept the first 200 genes.
 
-The CBF genes showed especially large changes, with log2 fold changes of approximately **8.76–9.63**.
+```r
+top200 <- res_df[
+  !is.na(res_df$padj) &
+    res_df$padj < 0.05,
+]
 
-### Note on COR15A Naming
+top200 <- top200[
+  order(
+    top200$padj,
+    -abs(top200$log2FoldChange)
+  ),
+]
 
-The annotation database also returned:
+top200 <- head(
+  top200,
+  200
+)
 
-```text
-AT2G42450 = COR15A
+top200_cold_genes <- top200[
+  !is.na(top200$SYMBOL) &
+    grepl(
+      "CBF|COR|DREB",
+      top200$SYMBOL,
+      ignore.case = TRUE
+    ),
+  c(
+    "TAIR",
+    "SYMBOL",
+    "GENENAME",
+    "baseMean",
+    "log2FoldChange",
+    "padj"
+  )
+]
+
+top200_cold_genes
 ```
 
-This locus had:
+The search also returned DREB genes because `DREB` was included in the search pattern. For the COR/CBF reflection, I focused on genes annotated specifically as COR or CBF.
 
-```text
-log2FC = 0.268
-padj = 0.138
-```
+| TAIR ID | Gene Symbol | Base Mean | log2 Fold Change | Adjusted p-value | Direction |
+|---|---|---:|---:|---:|---|
+| AT4G25470 | ATCBF2 | 16,302.83 | 9.487 | 0 | Up |
+| AT4G25480 | ATCBF3 | 12,053.86 | 9.628 | 1.54 × 10^-109 | Up |
+| AT1G20440 | AtCOR47 | 30,396.30 | 2.216 | 0 | Up |
+| AT5G52310 | COR78 | 8,977.30 | 1.855 | 1.36 × 10^-112 | Up |
 
-and was not significantly differentially expressed.
-
-The significantly induced locus examined here was:
-
-```text
-AT2G42540 = AtCOR15A
-log2FC = 1.548
-padj = 1.99 × 10^-11
-```
-
-Therefore, I report the TAIR locus together with the gene symbol to avoid ambiguity.
+All four COR/CBF genes identified within the top 200 DEGs had positive log2 fold changes and were therefore **upregulated after 3 h of cold stress**.
 
 ---
 
@@ -806,7 +865,10 @@ Therefore, I report the TAIR locus together with the gene symbol to avoid ambigu
 PCA was performed after variance-stabilizing transformation:
 
 ```r
-vsd <- vst(dds, blind = FALSE)
+vsd <- vst(
+  dds,
+  blind = FALSE
+)
 
 pca_data <- plotPCA(
   vsd,
@@ -815,7 +877,7 @@ pca_data <- plotPCA(
 )
 ```
 
-Output:
+The PCA plot was saved as:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/PCA_0h_vs_3h.png
@@ -827,18 +889,20 @@ Output:
 - PC2 explained approximately **2%**.
 - The three 0 h samples clustered together.
 - The three 3 h samples clustered together.
-- The two treatments were completely separated along PC1.
+- The treatments were completely separated along PC1.
 - No obvious replicate outlier was observed.
 
 ### Figure 1 – PCA
 
 ![PCA 0h vs 3h](PCA_0h_vs_3h.png)
 
-**Figure 1.** PCA of the RNA-seq samples. Control and cold-stressed samples separate completely along PC1, which explains 97% of the total variation.
+**Figure 1.** Principal-component analysis of the RNA-seq samples. The 0 h control and 3 h cold-stressed samples are completely separated along PC1, which explains 97% of the total variation.
 
 ---
 
 ## 19. MA Plot
+
+The MA plot was generated using:
 
 ```r
 plotMA(
@@ -865,25 +929,25 @@ Output:
 
 ## 20. Volcano Plot
 
+A volcano plot was generated as an additional differential-expression visualization.
+
 Output:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/volcano_0h_vs_3h.png
 ```
 
-The CBF and COR loci were labeled on the volcano plot.
-
 ### Figure 3 – Volcano Plot
 
 ![Volcano Plot](volcano_0h_vs_3h.png)
 
-**Figure 3.** Volcano plot for 3 h cold stress versus 0 h control. Selected CBF and COR genes occur on the positive log2-fold-change side, indicating induction during cold stress.
+**Figure 3.** Volcano plot for 3 h cold stress versus 0 h control, showing a large number of significantly differentially expressed genes with both positive and negative expression changes.
 
 ---
 
 ## 21. One Step Past: GO Functional Enrichment
 
-I performed Gene Ontology Biological Process enrichment separately for the upregulated and downregulated significant genes.
+For the required "one step past" analysis, I performed Gene Ontology Biological Process enrichment separately for significantly upregulated and downregulated genes.
 
 ```r
 library(clusterProfiler)
@@ -896,14 +960,14 @@ background_genes <- res_df$TAIR[
 
 up_genes <- res_df$TAIR[
   !is.na(res_df$padj) &
-  res_df$padj < 0.05 &
-  res_df$log2FoldChange > 0
+    res_df$padj < 0.05 &
+    res_df$log2FoldChange > 0
 ]
 
 down_genes <- res_df$TAIR[
   !is.na(res_df$padj) &
-  res_df$padj < 0.05 &
-  res_df$log2FoldChange < 0
+    res_df$padj < 0.05 &
+    res_df$log2FoldChange < 0
 ]
 ```
 
@@ -955,6 +1019,42 @@ write.csv(
 )
 ```
 
+Dotplots were generated with:
+
+```r
+p_go_up <- dotplot(
+  go_up,
+  showCategory = 15
+) +
+  ggtitle(
+    "GO Biological Processes: Upregulated by Cold"
+  )
+
+ggsave(
+  "GO_BP_upregulated_dotplot.png",
+  p_go_up,
+  width = 9,
+  height = 7,
+  dpi = 300
+)
+
+p_go_down <- dotplot(
+  go_down,
+  showCategory = 15
+) +
+  ggtitle(
+    "GO Biological Processes: Downregulated by Cold"
+  )
+
+ggsave(
+  "GO_BP_downregulated_dotplot.png",
+  p_go_down,
+  width = 9,
+  height = 7,
+  dpi = 300
+)
+```
+
 ---
 
 ## 22. GO Enrichment of Upregulated Genes
@@ -972,7 +1072,7 @@ write.csv(
 | Response to water | 149 | 2.43 × 10^-13 |
 | Regulation of response to stress | 149 | 3.39 × 10^-13 |
 
-Output:
+Full results:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/GO_BP_upregulated.csv
@@ -988,9 +1088,11 @@ Plot:
 
 ![GO Upregulated](GO_BP_upregulated_dotplot.png)
 
-The upregulated genes were enriched for several environmental and stress-response processes, including oxygen-related responses, defense responses, water response, and regulation of stress.
+**Figure 4.** GO Biological Process enrichment of genes upregulated after 3 h of cold treatment.
 
-The hypoxia-related GO terms should not necessarily be interpreted as evidence that the plants were physically hypoxic because GO categories can share genes across multiple stress-response pathways.
+The upregulated genes were enriched for several environmental and stress-response processes, including oxygen-related responses, defense responses, response to water, and regulation of stress responses.
+
+The enrichment of hypoxia-related terms does not necessarily mean that the seedlings were physically hypoxic. These GO categories contain genes that can participate in multiple environmental-stress pathways.
 
 ---
 
@@ -1008,7 +1110,7 @@ The hypoxia-related GO terms should not necessarily be interpreted as evidence t
 | Plastid organization | 114 | 2.53 × 10^-16 |
 | Sulfur compound metabolic process | 127 | 6.27 × 10^-16 |
 
-Output:
+Full results:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/GO_BP_downregulated.csv
@@ -1024,7 +1126,11 @@ Plot:
 
 ![GO Downregulated](GO_BP_downregulated_dotplot.png)
 
-The downregulated genes were enriched for amino-acid metabolism, biosynthesis, photosynthesis, plastid organization, sulfur metabolism, and energy-related processes.
+**Figure 5.** GO Biological Process enrichment of genes downregulated after 3 h of cold treatment.
+
+The downregulated genes were enriched for amino-acid metabolism and biosynthesis, photosynthesis, plastid organization, sulfur metabolism, and energy-related processes.
+
+Together, the upregulated and downregulated enrichment results indicate a major transcriptional reorganization during cold stress, with increased expression of stress-response pathways and reduced expression of several metabolic and photosynthetic processes.
 
 ---
 
@@ -1032,7 +1138,7 @@ The downregulated genes were enriched for amino-acid metabolism, biosynthesis, p
 
 ## 1. COR and CBF Expression
 
-The CBF and COR genes showed a strong transcriptional response to the 3 h cold treatment.
+To answer this question, I examined the **top 200 significant DEGs**, rather than only the top 20.
 
 Because my DESeq2 contrast was:
 
@@ -1040,24 +1146,18 @@ Because my DESeq2 contrast was:
 3 h cold stress vs 0 h control
 ```
 
-positive log2 fold changes indicate increased expression during cold stress.
+a positive log2 fold change indicates higher expression in the cold-stressed samples.
 
-The selected CBF genes had log2 fold changes of:
+Within the top 200 DEGs, I identified two CBF genes and two COR genes:
 
-- **ATCBF1 / AT4G25490:** 9.37
-- **ATCBF2 / AT4G25470:** 9.49
-- **ATCBF3 / AT4G25480:** 9.63
-- **CBF4 / AT5G51990:** 8.76
+- **CBF2 / AT4G25470:** log2FC = **9.49**
+- **CBF3 / AT4G25480:** log2FC = **9.63**
+- **COR47 / AT1G20440:** log2FC = **2.22**
+- **COR78 / AT5G52310:** log2FC = **1.86**
 
-The selected COR genes were also upregulated:
+All four genes had positive log2 fold changes and were therefore **upregulated after 3 h of cold stress**.
 
-- **AtCOR47 / AT1G20440:** 2.22
-- **COR15B / AT2G42530:** 3.94
-- **AtCOR15A / AT2G42540:** 1.55
-
-Therefore, the selected CBF and COR genes were **upregulated during cold stress**.
-
-This is consistent with activation of the CBF/COR cold-response pathway.
+The CBF genes showed especially strong induction, with log2 fold changes greater than 9, while COR47 and COR78 also showed clear increases in expression. This is consistent with activation of the CBF/COR cold-response pathway in *Arabidopsis thaliana*.
 
 ---
 
@@ -1071,19 +1171,27 @@ Only approximately **1.01–1.15%** mapped to multiple loci.
 
 Approximately **1.48–1.60%** were reported as unmapped because they were too short, while essentially **0%** were rejected because of excessive mismatches.
 
-These results do not indicate an obvious mapping red flag because the unique-mapping percentage was very high and consistent across replicates.
+These results do not indicate an obvious mapping red flag because the unique-mapping percentage was very high and consistent across all six biological replicates.
 
-A uniquely mapped read has one best genomic location.
+A **uniquely mapped** read has one best genomic location.
 
-A multimapping read has acceptable alignments to more than one genomic location, making its origin uncertain.
+A **multimapping** read has acceptable alignments to more than one genomic location, making its origin uncertain.
 
-An unmapped read does not produce an acceptable alignment to the reference genome under the aligner's criteria.
+An **unmapped** read does not produce an acceptable alignment to the reference genome under the aligner's criteria.
 
-featureCounts assigned approximately **96.18–96.50%** of counted records to genes.
+For featureCounts, approximately **96.18–96.50%** of reads were assigned to annotated features.
 
-Approximately **2.52–2.83%** were classified as multimapping, while approximately **0.53–0.72%** were classified as `NoFeature`.
+Approximately **2.52–2.83%** were unassigned because of multimapping.
 
-`NoFeature` means that an aligned read did not overlap a gene feature that could be assigned using the supplied annotation.
+Approximately **0.53–0.72%** were classified as `NoFeature`.
+
+`NoFeature` means that the read aligned to the genome but did not overlap an annotated gene feature that could be assigned using the supplied annotation.
+
+Approximately **0.26–0.28%** were classified as `Ambiguous`.
+
+`Ambiguous` means that an aligned read overlapped more than one annotated feature, so featureCounts could not uniquely assign it to a single gene.
+
+Overall, I do not see a red flag in the featureCounts results. The assignment rate was approximately 96% in every sample, and all of the unassigned categories were low and consistent across replicates. A much lower assignment percentage, or one sample having very different proportions from the others, would make me investigate mapping quality, strandedness, annotation compatibility, or sample quality.
 
 ---
 
@@ -1112,7 +1220,7 @@ I would first investigate:
 
 A replicate should only be removed when there is strong evidence for a technical problem or another defensible reason.
 
-Removing a replicate decreases sample size and statistical power, affects the estimate of within-group variability and dispersion, and could bias the differential-expression results.
+Removing a replicate decreases sample size and statistical power, affects the estimate of within-group variability and dispersion, and could bias the differential-expression results if the decision to remove it was based only on whether the sample supported the expected biological result.
 
 ---
 
@@ -1126,7 +1234,7 @@ If a gene or exon is absent from the annotation, reads can align correctly to th
 
 Those reads could instead contribute to the `Unassigned_NoFeatures` category.
 
-This would reduce the observed count for the gene and could reduce statistical power or prevent the gene from being identified as significantly differentially expressed.
+This would reduce the observed count for that gene and could reduce statistical power or prevent the gene from being identified as significantly differentially expressed.
 
 Differences in transcript isoforms, overlapping genes, or feature boundaries could also alter how reads are assigned and therefore change the final set of significant genes.
 
@@ -1146,10 +1254,27 @@ Differences in transcript isoforms, overlapping genes, or feature boundaries cou
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/mapping_multiqc/mapping_multiqc_report.html
 ```
 
+### BAM Files
+
+```text
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep1.Aligned.sortedByCoord.out.bam
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep2.Aligned.sortedByCoord.out.bam
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep3.Aligned.sortedByCoord.out.bam
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep1.Aligned.sortedByCoord.out.bam
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep2.Aligned.sortedByCoord.out.bam
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep3.Aligned.sortedByCoord.out.bam
+```
+
 ### Counts Matrix
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts/combined.counts.txt
+```
+
+### featureCounts Summary
+
+```text
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts/combined.counts.txt.summary
 ```
 
 ### Full DESeq2 Results
@@ -1174,6 +1299,12 @@ Differences in transcript isoforms, overlapping genes, or feature boundaries cou
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/star_featurecounts_sig_results_annotated.csv
+```
+
+### Normalized Counts
+
+```text
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/normalized_counts.csv
 ```
 
 ### PCA
@@ -1218,7 +1349,7 @@ Differences in transcript isoforms, overlapping genes, or feature boundaries cou
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/GO_BP_downregulated_dotplot.png
 ```
 
-### R Analysis Script
+### Complete R Analysis Script
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/deseq2_go_analysis.R
@@ -1230,7 +1361,7 @@ Differences in transcript isoforms, overlapping genes, or feature boundaries cou
 
 The RNA-seq workflow produced high-quality and consistent results.
 
-STAR showed an average unique-mapping rate of approximately **97.36%**, while featureCounts assigned approximately **96.39%** of counted records to annotated genes.
+STAR showed an average unique-mapping rate of approximately **97.36%**, and featureCounts assigned approximately **96.39%** of reads to annotated features.
 
 DESeq2 identified **8,163 significantly differentially expressed genes** at `padj < 0.05`:
 
@@ -1239,8 +1370,8 @@ DESeq2 identified **8,163 significantly differentially expressed genes** at `pad
 
 The PCA showed strong separation between the 0 h and 3 h samples, with PC1 explaining **97%** of the total variation.
 
-The CBF and selected COR genes were strongly induced by cold stress.
+Within the top 200 DEGs, CBF2, CBF3, COR47, and COR78 were all upregulated during cold stress.
 
-GO enrichment showed that upregulated genes were enriched for environmental and stress-response processes, whereas downregulated genes were enriched for photosynthesis, amino-acid metabolism, biosynthesis, plastid organization, and other metabolic functions.
+The additional GO enrichment analysis showed that upregulated genes were enriched for environmental and stress-response processes, whereas downregulated genes were enriched for photosynthesis, amino-acid metabolism, biosynthesis, plastid organization, and other metabolic functions.
 
 Overall, the analysis shows a strong and coordinated transcriptional response to 3 h of cold stress.
