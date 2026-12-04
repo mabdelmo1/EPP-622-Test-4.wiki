@@ -1,4 +1,3 @@
-````markdown
 # EPP 622 Test 4 – Option 1: RNA-Seq
 
 ## Overview
@@ -212,8 +211,6 @@ multiqc \
   fastqc_output \
   -o .
 ```
-
-All 12 FASTQ files generated FastQC reports.
 
 ### Raw-Read MultiQC Report
 
@@ -513,16 +510,14 @@ The count matrix contained:
 | Col_3h_rep2 | 96.50% | 2.52% | 0.72% | 0.26% |
 | Col_3h_rep3 | 96.18% | 2.83% | 0.72% | 0.26% |
 
-Average values were approximately:
+Average values:
 
 - **Assigned:** 96.39%
 - **MultiMapping:** 2.70%
 - **NoFeature:** 0.63%
 - **Ambiguous:** 0.27%
 
-`Unassigned_Unmapped` was zero in the featureCounts output because featureCounts was run on the aligned BAM files.
-
-The STAR output is therefore more appropriate for evaluating the fraction of the original sequencing reads that did not align.
+The assignment rates were high and consistent across all six samples.
 
 ---
 
@@ -531,12 +526,10 @@ The STAR output is therefore more appropriate for evaluating the fraction of the
 Working directory:
 
 ```r
-setwd(
-  "/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2"
-)
+setwd("/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2")
 ```
 
-The featureCounts matrix was loaded into R:
+The featureCounts matrix was loaded with:
 
 ```r
 fc <- read.table(
@@ -559,7 +552,7 @@ colnames(count_matrix) <- sub(
 )
 ```
 
-Metadata:
+Metadata were loaded with:
 
 ```r
 samples <- read.csv(
@@ -581,7 +574,7 @@ stopifnot(
 )
 ```
 
-DESeq2 analysis:
+DESeq2 model:
 
 ```r
 dds <- DESeqDataSetFromMatrix(
@@ -593,7 +586,7 @@ dds <- DESeqDataSetFromMatrix(
 dds <- DESeq(dds)
 ```
 
-The comparison was defined as:
+The contrast was:
 
 ```r
 res <- results(
@@ -605,24 +598,24 @@ res <- results(
 
 Therefore:
 
-- Positive log2FC = higher expression at 3 h cold stress
-- Negative log2FC = lower expression at 3 h cold stress
+- Positive log2FC = **upregulated after cold stress**
+- Negative log2FC = **downregulated after cold stress**
 
 ### Significance Threshold
 
-Genes were considered significantly differentially expressed when:
+Genes were considered significantly differentially expressed at:
 
 ```text
 Benjamini-Hochberg adjusted p-value (padj) < 0.05
 ```
 
-No additional fold-change threshold was required for the main significant-DEG list.
+No additional minimum fold-change threshold was required for the main significant-DEG list.
 
 ---
 
 ## 15. Adding Gene Symbols and Gene Names
 
-To make the DESeq2 results easier to interpret and to identify the COR and CBF genes required for the reflection, I annotated the results using `AnnotationDbi` and `org.At.tair.db`.
+To make the DESeq2 results easier to interpret and to identify the COR and CBF genes required for the reflection, I added Arabidopsis gene symbols and gene names.
 
 ```r
 library(AnnotationDbi)
@@ -630,17 +623,14 @@ library(org.At.tair.db)
 
 res_df <- as.data.frame(res)
 
-# Keep original gene ID
 res_df$gene <- rownames(res_df)
 
-# Remove "gene-" prefix to match TAIR IDs
 res_df$TAIR <- sub(
   "^gene-",
   "",
   res_df$gene
 )
 
-# Add gene symbols
 res_df$SYMBOL <- mapIds(
   org.At.tair.db,
   keys = res_df$TAIR,
@@ -649,7 +639,6 @@ res_df$SYMBOL <- mapIds(
   multiVals = "first"
 )
 
-# Add gene names/descriptions
 res_df$GENENAME <- mapIds(
   org.At.tair.db,
   keys = res_df$TAIR,
@@ -675,7 +664,7 @@ head(
 )
 ```
 
-I searched the annotation for cold-response genes using:
+I searched for COR, CBF, and DREB genes using:
 
 ```r
 res_df[
@@ -695,7 +684,7 @@ res_df[
 ]
 ```
 
-The annotated full results were saved with:
+Annotated results were saved as:
 
 ```r
 write.csv(
@@ -705,7 +694,7 @@ write.csv(
 )
 ```
 
-Significant annotated results were saved with:
+Significant annotated results were saved as:
 
 ```r
 sig_annotated <- res_df[
@@ -720,27 +709,18 @@ write.csv(
 )
 ```
 
-The annotation step made it possible to identify biologically relevant genes using both TAIR locus IDs and gene symbols instead of relying only on locus IDs.
-
 ---
 
 ## 16. Differential-Expression Results
 
 DESeq2 reported:
 
-```text
-Genes with nonzero total read count: 26,059
-
-Significant genes (padj < 0.05): 8,163
-
-Upregulated: 4,302
-
-Downregulated: 3,861
-
-Outliers: 12
-
-Low-count genes independently filtered: 2,988
-```
+- **Genes with nonzero total read count:** 26,059
+- **Significant genes at padj < 0.05:** 8,163
+- **Upregulated:** 4,302
+- **Downregulated:** 3,861
+- **Outliers:** 12
+- **Low-count genes independently filtered:** 2,988
 
 Approximately **31.3%** of genes with nonzero counts were significantly differentially expressed.
 
@@ -762,7 +742,7 @@ Annotated full results:
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/star_featurecounts_results_annotated.csv
 ```
 
-Annotated significant DEGs:
+Annotated significant results:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/star_featurecounts_sig_results_annotated.csv
@@ -776,30 +756,7 @@ Normalized counts:
 
 ---
 
-## 17. Selected Top Differentially Expressed Genes
-
-Some of the strongest DESeq2 results were:
-
-| Gene | Base mean | log2 fold change |
-|---|---:|---:|
-| AT4G25470 | 16,302.83 | 9.49 |
-| AT1G11210 | 3,600.19 | 7.41 |
-| AT1G76650 | 3,287.39 | 6.80 |
-| AT5G37260 | 14,588.91 | 6.02 |
-| AT1G22570 | 2,432.66 | 5.70 |
-| AT1G27730 | 2,691.11 | 5.55 |
-| AT1G51090 | 2,113.96 | 5.53 |
-| AT1G07135 | 1,614.15 | 5.49 |
-| AT4G29780 | 4,741.84 | 5.41 |
-| AT5G20230 | 4,272.08 | 5.23 |
-
-The top-ranked gene, `AT4G25470`, was annotated as **ATCBF2**, a cold-response transcription factor.
-
----
-
-## 18. CBF and COR Cold-Response Genes
-
-The annotation step allowed me to identify the CBF and COR genes directly from the DESeq2 results.
+## 17. CBF and COR Cold-Response Genes
 
 | TAIR ID | Annotation Symbol | log2 Fold Change | padj | Direction |
 |---|---|---:|---:|---|
@@ -811,15 +768,19 @@ The annotation step allowed me to identify the CBF and COR genes directly from t
 | AT2G42530 | COR15B | 3.943 | 4.43 × 10^-43 | Up |
 | AT2G42540 | AtCOR15A | 1.548 | 1.99 × 10^-11 | Up |
 
-All of these selected cold-response loci were significantly upregulated after 3 h of cold stress.
+All of these selected cold-response genes were significantly upregulated after 3 h of cold treatment.
 
-The CBF genes showed particularly large responses, with log2 fold changes of approximately **8.76–9.63**.
+The CBF genes showed especially large changes, with log2 fold changes of approximately **8.76–9.63**.
 
 ### Note on COR15A Naming
 
-The annotation database also returned `AT2G42450` with the symbol `COR15A`.
+The annotation database also returned:
 
-That locus had:
+```text
+AT2G42450 = COR15A
+```
+
+This locus had:
 
 ```text
 log2FC = 0.268
@@ -827,8 +788,6 @@ padj = 0.138
 ```
 
 and was not significantly differentially expressed.
-
-Because similar COR15A symbols can occur in the annotation results, I report the **TAIR locus ID together with the symbol** to avoid ambiguity.
 
 The significantly induced locus examined here was:
 
@@ -838,17 +797,16 @@ log2FC = 1.548
 padj = 1.99 × 10^-11
 ```
 
+Therefore, I report the TAIR locus together with the gene symbol to avoid ambiguity.
+
 ---
 
-## 19. PCA
+## 18. PCA
 
-I used a variance-stabilizing transformation before PCA:
+PCA was performed after variance-stabilizing transformation:
 
 ```r
-vsd <- vst(
-  dds,
-  blind = FALSE
-)
+vsd <- vst(dds, blind = FALSE)
 
 pca_data <- plotPCA(
   vsd,
@@ -857,7 +815,7 @@ pca_data <- plotPCA(
 )
 ```
 
-The final PCA plot was saved as:
+Output:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/PCA_0h_vs_3h.png
@@ -865,27 +823,22 @@ The final PCA plot was saved as:
 
 ### PCA Interpretation
 
-PC1 explained **97% of the total variance**.
-
-The three 0 h control samples clustered together on one side of PC1, while the three 3 h cold-stress samples clustered together on the other side.
-
-PC2 explained approximately **2%** of the variance.
-
-There was no obvious outlying replicate.
+- PC1 explained **97%** of total variance.
+- PC2 explained approximately **2%**.
+- The three 0 h samples clustered together.
+- The three 3 h samples clustered together.
+- The two treatments were completely separated along PC1.
+- No obvious replicate outlier was observed.
 
 ### Figure 1 – PCA
 
-**INSERT PCA FIGURE HERE**
-
 ![PCA 0h vs 3h](PCA_0h_vs_3h.png)
 
-**Figure 1.** Principal-component analysis of the RNA-seq samples. The 0 h and 3 h samples are completely separated along PC1, which explains 97% of the total variance.
+**Figure 1.** PCA of the RNA-seq samples. Control and cold-stressed samples separate completely along PC1, which explains 97% of the total variation.
 
 ---
 
-## 20. MA Plot
-
-The MA plot was generated using:
+## 19. MA Plot
 
 ```r
 plotMA(
@@ -896,7 +849,7 @@ plotMA(
 )
 ```
 
-Full path:
+Output:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/MA_plot_0h_vs_3h.png
@@ -904,52 +857,38 @@ Full path:
 
 ### Figure 2 – MA Plot
 
-**INSERT MA PLOT HERE**
-
 ![MA Plot](MA_plot_0h_vs_3h.png)
 
-**Figure 2.** MA plot showing significant positive and negative expression changes across a broad range of mean normalized expression levels.
+**Figure 2.** MA plot showing significant positive and negative expression changes across a broad range of normalized gene-expression levels.
 
 ---
 
-## 21. Volcano Plot
+## 20. Volcano Plot
 
-I also generated a volcano plot as an additional visualization.
+Output:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/volcano_0h_vs_3h.png
 ```
 
-The selected CBF and COR loci were labeled to highlight the cold-response pathway.
+The CBF and COR loci were labeled on the volcano plot.
 
 ### Figure 3 – Volcano Plot
 
-**INSERT VOLCANO PLOT HERE**
-
 ![Volcano Plot](volcano_0h_vs_3h.png)
 
-**Figure 3.** Volcano plot for 3 h cold stress versus 0 h control. The selected CBF and COR genes occur on the positive log2-fold-change side, indicating induction during cold stress.
+**Figure 3.** Volcano plot for 3 h cold stress versus 0 h control. Selected CBF and COR genes occur on the positive log2-fold-change side, indicating induction during cold stress.
 
 ---
 
-## 22. One Step Past: GO Functional Enrichment
+## 21. One Step Past: GO Functional Enrichment
 
-For the additional analysis, I performed Gene Ontology Biological Process enrichment.
-
-The significant genes were divided into upregulated and downregulated groups.
-
-All genes with nonzero counts were used as the enrichment background.
+I performed Gene Ontology Biological Process enrichment separately for the upregulated and downregulated significant genes.
 
 ```r
 library(clusterProfiler)
 library(enrichplot)
 library(org.At.tair.db)
-
-res_df$TAIR <- sub(
-  "^gene-",
-  "",
-  res_df$gene
-)
 
 background_genes <- res_df$TAIR[
   res_df$baseMean > 0
@@ -968,15 +907,13 @@ down_genes <- res_df$TAIR[
 ]
 ```
 
-Gene-set sizes were:
+Gene-set sizes:
 
-```text
-Background genes: 26,059
-Upregulated genes: 4,302
-Downregulated genes: 3,861
-```
+- **Background:** 26,059
+- **Upregulated:** 4,302
+- **Downregulated:** 3,861
 
-GO enrichment was performed using:
+GO enrichment:
 
 ```r
 go_up <- enrichGO(
@@ -1002,7 +939,7 @@ go_down <- enrichGO(
 )
 ```
 
-The complete enrichment tables were saved:
+Results were saved with:
 
 ```r
 write.csv(
@@ -1020,9 +957,7 @@ write.csv(
 
 ---
 
-## 23. GO Enrichment of Upregulated Genes
-
-Some of the strongest enriched Biological Process terms were:
+## 22. GO Enrichment of Upregulated Genes
 
 | GO Term | Count | Adjusted p-value |
 |---|---:|---:|
@@ -1037,7 +972,7 @@ Some of the strongest enriched Biological Process terms were:
 | Response to water | 149 | 2.43 × 10^-13 |
 | Regulation of response to stress | 149 | 3.39 × 10^-13 |
 
-Full output:
+Output:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/GO_BP_upregulated.csv
@@ -1051,21 +986,15 @@ Plot:
 
 ### Figure 4 – Upregulated GO Enrichment
 
-**INSERT GO UPREGULATED PLOT HERE**
-
 ![GO Upregulated](GO_BP_upregulated_dotplot.png)
 
-**Figure 4.** GO Biological Process enrichment of genes upregulated after 3 h cold treatment.
+The upregulated genes were enriched for several environmental and stress-response processes, including oxygen-related responses, defense responses, water response, and regulation of stress.
 
-The upregulated genes were enriched for several environmental and stress-response processes, including oxygen-related responses, defense responses, response to water, and regulation of stress responses.
-
-The enrichment of hypoxia-related terms should not necessarily be interpreted as evidence that the seedlings themselves were physically hypoxic. These GO categories can contain genes that participate in multiple environmental-stress responses.
+The hypoxia-related GO terms should not necessarily be interpreted as evidence that the plants were physically hypoxic because GO categories can share genes across multiple stress-response pathways.
 
 ---
 
-## 24. GO Enrichment of Downregulated Genes
-
-Major enriched Biological Process terms included:
+## 23. GO Enrichment of Downregulated Genes
 
 | GO Term | Count | Adjusted p-value |
 |---|---:|---:|
@@ -1079,7 +1008,7 @@ Major enriched Biological Process terms included:
 | Plastid organization | 114 | 2.53 × 10^-16 |
 | Sulfur compound metabolic process | 127 | 6.27 × 10^-16 |
 
-Full output:
+Output:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/GO_BP_downregulated.csv
@@ -1093,15 +1022,9 @@ Plot:
 
 ### Figure 5 – Downregulated GO Enrichment
 
-**INSERT GO DOWNREGULATED PLOT HERE**
-
 ![GO Downregulated](GO_BP_downregulated_dotplot.png)
 
-**Figure 5.** GO Biological Process enrichment of genes downregulated after 3 h cold treatment.
-
-The downregulated genes were enriched for amino-acid metabolism and biosynthesis, photosynthesis, plastid organization, sulfur metabolism, and energy-related processes.
-
-Together, the upregulated and downregulated enrichment results indicate a major transcriptional reorganization during cold stress.
+The downregulated genes were enriched for amino-acid metabolism, biosynthesis, photosynthesis, plastid organization, sulfur metabolism, and energy-related processes.
 
 ---
 
@@ -1117,9 +1040,9 @@ Because my DESeq2 contrast was:
 3 h cold stress vs 0 h control
 ```
 
-positive log2 fold changes indicate increased expression during cold treatment.
+positive log2 fold changes indicate increased expression during cold stress.
 
-The selected CBF genes had very large positive log2 fold changes:
+The selected CBF genes had log2 fold changes of:
 
 - **ATCBF1 / AT4G25490:** 9.37
 - **ATCBF2 / AT4G25470:** 9.49
@@ -1132,7 +1055,7 @@ The selected COR genes were also upregulated:
 - **COR15B / AT2G42530:** 3.94
 - **AtCOR15A / AT2G42540:** 1.55
 
-Therefore, the CBF transcription factors and the selected COR genes were **upregulated during cold stress**.
+Therefore, the selected CBF and COR genes were **upregulated during cold stress**.
 
 This is consistent with activation of the CBF/COR cold-response pathway.
 
@@ -1140,29 +1063,27 @@ This is consistent with activation of the CBF/COR cold-response pathway.
 
 ## 2. Mapping QC and featureCounts
 
-The mapping QC results were very consistent across all six samples.
+STAR showed very consistent mapping results across all six samples.
 
 Between **97.29% and 97.51%** of reads mapped uniquely, with an average unique-mapping rate of approximately **97.36%**.
 
 Only approximately **1.01–1.15%** mapped to multiple loci.
 
-Approximately **1.48–1.60%** were reported by STAR as unmapped because they were too short, and essentially **0%** were reported as unmapped because of excessive mismatches.
+Approximately **1.48–1.60%** were reported as unmapped because they were too short, while essentially **0%** were rejected because of excessive mismatches.
 
-I do not consider these results a red flag because the unique-mapping percentage is high and the results are very similar across all biological replicates.
+These results do not indicate an obvious mapping red flag because the unique-mapping percentage was very high and consistent across replicates.
 
-A uniquely mapped read has one best genomic alignment.
+A uniquely mapped read has one best genomic location.
 
-A multimapping read has acceptable alignments to more than one genomic location, so its origin is uncertain.
+A multimapping read has acceptable alignments to more than one genomic location, making its origin uncertain.
 
-An unmapped read does not produce an acceptable alignment to the reference under the aligner's criteria.
+An unmapped read does not produce an acceptable alignment to the reference genome under the aligner's criteria.
 
-featureCounts assigned approximately **96.18–96.50%** of its counted records to genes.
+featureCounts assigned approximately **96.18–96.50%** of counted records to genes.
 
 Approximately **2.52–2.83%** were classified as multimapping, while approximately **0.53–0.72%** were classified as `NoFeature`.
 
-`NoFeature` means that an aligned read did not overlap a gene feature that could be assigned using the supplied genome annotation.
-
-The high and consistent assignment rates suggest that there was no major counting problem.
+`NoFeature` means that an aligned read did not overlap a gene feature that could be assigned using the supplied annotation.
 
 ---
 
@@ -1172,13 +1093,13 @@ The PCA showed very clear grouping by treatment.
 
 The three 0 h samples clustered together, while the three 3 h cold-stress samples formed a separate cluster.
 
-PC1 explained **97% of the total variation**, indicating that cold treatment was the dominant source of expression variation in this experiment.
+PC1 explained **97% of the total variation**, indicating that cold treatment was the dominant source of expression variation.
 
-There was no obvious replicate behaving as an outlier.
+There was no obvious replicate outlier.
 
-If a replicate behaved very differently in a real RNA-seq project, I would not automatically remove it.
+If one replicate behaved differently in a real project, I would not immediately remove it.
 
-I would first examine:
+I would first investigate:
 
 - Raw-read QC
 - Library quality
@@ -1186,12 +1107,12 @@ I would first examine:
 - Count distributions
 - Sample metadata
 - Potential contamination
-- Sample mix-up
+- Possible sample mix-up
 - Possible batch effects
 
-A replicate should generally be removed only when there is strong evidence of a technical problem or another defensible reason.
+A replicate should only be removed when there is strong evidence for a technical problem or another defensible reason.
 
-Removing a replicate decreases sample size and statistical power, changes the estimate of within-group variability and dispersion, and could bias the analysis if the sample is removed simply because it does not support the expected result.
+Removing a replicate decreases sample size and statistical power, affects the estimate of within-group variability and dispersion, and could bias the differential-expression results.
 
 ---
 
@@ -1201,13 +1122,13 @@ Gene-level counting depends directly on the genome annotation used.
 
 One specific example is annotation completeness.
 
-If a gene or exon is missing from the annotation, its reads may align correctly to the reference genome but cannot be assigned to that gene by featureCounts.
+If a gene or exon is absent from the annotation, reads can align correctly to the genome but cannot be assigned to that gene by featureCounts.
 
 Those reads could instead contribute to the `Unassigned_NoFeatures` category.
 
-This would decrease the observed count for that gene and could reduce statistical power or prevent it from being identified as significantly differentially expressed.
+This would reduce the observed count for the gene and could reduce statistical power or prevent the gene from being identified as significantly differentially expressed.
 
-Differences in transcript isoforms, overlapping genes, or gene boundaries could also change how reads are assigned and therefore change the final list of significant genes.
+Differences in transcript isoforms, overlapping genes, or feature boundaries could also alter how reads are assigned and therefore change the final set of significant genes.
 
 ---
 
@@ -1225,27 +1146,10 @@ Differences in transcript isoforms, overlapping genes, or gene boundaries could 
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/mapping_multiqc/mapping_multiqc_report.html
 ```
 
-### BAM Files
-
-```text
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep1.Aligned.sortedByCoord.out.bam
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep2.Aligned.sortedByCoord.out.bam
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep3.Aligned.sortedByCoord.out.bam
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep1.Aligned.sortedByCoord.out.bam
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep2.Aligned.sortedByCoord.out.bam
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_3h_rep3.Aligned.sortedByCoord.out.bam
-```
-
 ### Counts Matrix
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts/combined.counts.txt
-```
-
-### featureCounts Summary
-
-```text
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/03_featureCounts/combined.counts.txt.summary
 ```
 
 ### Full DESeq2 Results
@@ -1260,22 +1164,16 @@ Differences in transcript isoforms, overlapping genes, or gene boundaries could 
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/star_featurecounts_sig_results.csv
 ```
 
-### Annotated DESeq2 Results
+### Annotated Full Results
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/star_featurecounts_results_annotated.csv
 ```
 
-### Annotated Significant DEGs
+### Annotated Significant Results
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/star_featurecounts_sig_results_annotated.csv
-```
-
-### Normalized Counts
-
-```text
-/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/normalized_counts.csv
 ```
 
 ### PCA
@@ -1320,7 +1218,7 @@ Differences in transcript isoforms, overlapping genes, or gene boundaries could 
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/GO_BP_downregulated_dotplot.png
 ```
 
-### Complete R Analysis Script
+### R Analysis Script
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/deseq2_go_analysis.R
@@ -1330,22 +1228,19 @@ Differences in transcript isoforms, overlapping genes, or gene boundaries could 
 
 ## Conclusion
 
-The RNA-seq workflow produced high-quality and consistent alignment and gene-count results.
+The RNA-seq workflow produced high-quality and consistent results.
 
-STAR showed an average unique-mapping rate of approximately **97.36%**, and featureCounts assigned approximately **96.39%** of its counted records to annotated genes.
+STAR showed an average unique-mapping rate of approximately **97.36%**, while featureCounts assigned approximately **96.39%** of counted records to annotated genes.
 
-DESeq2 identified **8,163 significantly differentially expressed genes** at `padj < 0.05`, including:
+DESeq2 identified **8,163 significantly differentially expressed genes** at `padj < 0.05`:
 
-- **4,302 upregulated genes**
-- **3,861 downregulated genes**
+- **4,302 upregulated**
+- **3,861 downregulated**
 
-The PCA showed strong separation between the 0 h and 3 h samples, with PC1 explaining **97%** of the total variance.
+The PCA showed strong separation between the 0 h and 3 h samples, with PC1 explaining **97%** of the total variation.
 
-Adding Arabidopsis gene symbols and gene names allowed cold-response genes to be identified directly from the DESeq2 results.
+The CBF and selected COR genes were strongly induced by cold stress.
 
-The selected CBF and COR genes were strongly induced during cold treatment, supporting activation of the expected cold-response pathway.
+GO enrichment showed that upregulated genes were enriched for environmental and stress-response processes, whereas downregulated genes were enriched for photosynthesis, amino-acid metabolism, biosynthesis, plastid organization, and other metabolic functions.
 
-The additional GO enrichment analysis showed that upregulated genes were enriched for environmental and stress-response functions, while downregulated genes were enriched for photosynthesis, amino-acid metabolism, biosynthesis, plastid organization, and other metabolic processes.
-
-Overall, the results show a strong and coordinated transcriptional response to 3 h of cold stress.
-````
+Overall, the analysis shows a strong and coordinated transcriptional response to 3 h of cold stress.
