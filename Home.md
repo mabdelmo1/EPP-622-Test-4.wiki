@@ -30,23 +30,8 @@ Therefore:
 
 Main project directory:
 
-```bash
+```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq
-```
-
-I created the project directories with:
-
-```bash
-cd /lustre/isaac24/proj/UTK0505/mabdelmo
-
-mkdir -p test4_rnaseq
-cd test4_rnaseq
-
-mkdir -p 01_fastqc
-mkdir -p 02_star
-mkdir -p 03_featureCounts
-mkdir -p 04_deseq2
-mkdir -p 05_enrichment
 ```
 
 Project structure:
@@ -66,19 +51,7 @@ The GO analysis was ultimately performed from `04_deseq2` so that the DESeq2 res
 
 ## 2. Software
 
-I created and used a conda environment called `rnaseq`.
-
-```bash
-conda create -n rnaseq \
--c conda-forge \
--c bioconda \
-fastqc \
-multiqc \
-star \
-samtools \
-subread \
--y
-```
+I used the conda environment `rnaseq` for the command-line RNA-seq tools.
 
 The environment was activated with:
 
@@ -120,6 +93,21 @@ The shared Module 4 R library was added using:
 ))
 ```
 
+To run the saved R analysis script from the ISAAC command line, I loaded the R 4.6.0 module:
+
+```bash
+module load R/4.6.0-apptainer
+```
+
+The complete analysis script can be run with:
+
+```bash
+Rscript \
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/deseq2_go_analysis.R
+```
+
+The final saved R script was syntax-checked and successfully run from beginning to end.
+
 ---
 
 ## 3. Input Data and Sample Metadata
@@ -147,7 +135,7 @@ The original metadata file was:
 /lustre/isaac24/proj/UTK0505/module4_rnaseq_data/data/raw/metadata.txt
 ```
 
-I also created:
+I also used:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/sample_metadata.csv
@@ -224,12 +212,6 @@ fastqc \
 multiqc \
   fastqc_output \
   -o .
-```
-
-The job was submitted with:
-
-```bash
-sbatch fastqc_raw.qsh
 ```
 
 I confirmed that all 12 FASTQ files generated FastQC reports:
@@ -315,11 +297,7 @@ STAR \
   --sjdbOverhang 149
 ```
 
-The job was submitted with:
-
-```bash
-sbatch star_index.qsh
-```
+`--sjdbOverhang 149` was used because the reads are 150 bp long.
 
 The STAR index was stored in:
 
@@ -385,12 +363,6 @@ done
 multiqc . \
   -o ./mapping_multiqc \
   -n mapping_multiqc_report.html
-```
-
-The job was submitted with:
-
-```bash
-sbatch star_mapping.qsh
 ```
 
 BAM integrity was checked using:
@@ -522,12 +494,6 @@ multiqc . \
   -n featurecounts_multiqc_report.html
 ```
 
-The job was submitted with:
-
-```bash
-sbatch featurecounts.qsh
-```
-
 The library was treated as reverse stranded using:
 
 ```text
@@ -596,20 +562,6 @@ setwd(
 )
 ```
 
-The shared R library and packages were loaded with:
-
-```r
-.libPaths(c(
-  "/lustre/isaac24/proj/UTK0505/module4_rnaseq_data/R",
-  .libPaths()
-))
-
-library(DESeq2)
-library(ggplot2)
-library(EnhancedVolcano)
-library(ggrepel)
-```
-
 The featureCounts matrix was loaded with:
 
 ```r
@@ -624,7 +576,9 @@ fc <- read.table(
 
 count_matrix <- fc[, 6:ncol(fc)]
 
-colnames(count_matrix) <- basename(colnames(count_matrix))
+colnames(count_matrix) <- basename(
+  colnames(count_matrix)
+)
 
 colnames(count_matrix) <- sub(
   "\\.Aligned\\.sortedByCoord\\.out\\.bam$",
@@ -648,18 +602,26 @@ samples$time <- factor(
   levels = c("0h", "3h")
 )
 
-count_matrix <- count_matrix[, samples$sample_id]
+count_matrix <- count_matrix[
+  ,
+  samples$sample_id
+]
 
 stopifnot(
-  all(colnames(count_matrix) == rownames(samples))
+  all(
+    colnames(count_matrix) ==
+      rownames(samples)
+  )
 )
 ```
 
-DESeq2 model:
+The DESeq2 dataset was constructed with:
 
 ```r
 dds <- DESeqDataSetFromMatrix(
-  countData = round(as.matrix(count_matrix)),
+  countData = round(
+    as.matrix(count_matrix)
+  ),
   colData = samples,
   design = ~ time
 )
@@ -672,7 +634,11 @@ The contrast was:
 ```r
 res <- results(
   dds,
-  contrast = c("time", "3h", "0h"),
+  contrast = c(
+    "time",
+    "3h",
+    "0h"
+  ),
   alpha = 0.05
 )
 ```
@@ -694,31 +660,71 @@ No additional minimum fold-change threshold was required for the main significan
 
 ### Saving DESeq2 Results
 
-The full and significant DESeq2 results were saved as CSV files.
+The complete DESeq2 results were converted to a dataframe and sorted by adjusted p-value, with absolute log2 fold change used as a secondary sorting criterion.
 
 ```r
-res_table <- as.data.frame(res)
-res_table$gene <- rownames(res_table)
+res_df <- as.data.frame(res)
+
+res_df$gene <- rownames(res_df)
+
+res_df <- res_df[
+  order(
+    res_df$padj,
+    -abs(
+      res_df$log2FoldChange
+    ),
+    na.last = TRUE
+  ),
+]
 
 write.csv(
-  res_table,
+  res_df,
   "star_featurecounts_results.csv",
   row.names = FALSE
 )
 
-res_sig <- res_table[
-  !is.na(res_table$padj) &
-    res_table$padj < 0.05,
-]
+res_sig <- subset(
+  res_df,
+  !is.na(padj) &
+    padj < 0.05
+)
 
 write.csv(
   res_sig,
   "star_featurecounts_sig_results.csv",
   row.names = FALSE
 )
+
+cat(
+  "Genes with nonzero counts:",
+  26059,
+  "\n"
+)
+
+cat(
+  "Significant genes:",
+  nrow(res_sig),
+  "\n"
+)
+
+cat(
+  "Upregulated:",
+  sum(
+    res_sig$log2FoldChange > 0
+  ),
+  "\n"
+)
+
+cat(
+  "Downregulated:",
+  sum(
+    res_sig$log2FoldChange < 0
+  ),
+  "\n"
+)
 ```
 
-Normalized counts were saved with:
+Normalized counts were obtained directly from the DESeq2 object and saved as:
 
 ```r
 normalized_counts <- counts(
@@ -773,15 +779,18 @@ I checked the annotated dataframe with:
 
 ```r
 head(
-  res_df[, c(
-    "TAIR",
-    "SYMBOL",
-    "GENENAME",
-    "baseMean",
-    "log2FoldChange",
-    "pvalue",
-    "padj"
-  )]
+  res_df[
+    ,
+    c(
+      "TAIR",
+      "SYMBOL",
+      "GENENAME",
+      "baseMean",
+      "log2FoldChange",
+      "pvalue",
+      "padj"
+    )
+  ]
 )
 ```
 
@@ -861,7 +870,7 @@ Normalized counts:
 
 The reflection specifically asked me to examine the **top 200 DEGs**, rather than only the top 20.
 
-I selected significant genes, sorted them by adjusted p-value, and kept the first 200 genes.
+I selected significant genes, sorted them by adjusted p-value, used absolute log2 fold change as a secondary sorting criterion, and kept the first 200 genes.
 
 ```r
 top200 <- res_df[
@@ -872,7 +881,9 @@ top200 <- res_df[
 top200 <- top200[
   order(
     top200$padj,
-    -abs(top200$log2FoldChange)
+    -abs(
+      top200$log2FoldChange
+    )
   ),
 ]
 
@@ -916,7 +927,7 @@ All four COR/CBF genes identified within the top 200 DEGs had positive log2 fold
 
 ## 18. PCA
 
-PCA was performed after variance-stabilizing transformation:
+PCA was performed after variance-stabilizing transformation.
 
 ```r
 vsd <- vst(
@@ -940,6 +951,8 @@ percentVar <- round(
 pca_data$name <- rownames(
   pca_data
 )
+
+library(ggrepel)
 
 pca_plot <- ggplot(
   pca_data,
@@ -993,7 +1006,9 @@ ggsave(
 )
 ```
 
-The PCA plot was saved as:
+During analysis, I regenerated the PCA with improved non-overlapping sample labels. The final command above overwrote the earlier PCA file and corresponds to the figure shown below.
+
+Output:
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/PCA_0h_vs_3h.png
@@ -1054,9 +1069,7 @@ Output:
 
 ## 20. Volcano Plot
 
-A volcano plot was generated as an additional differential-expression visualization.
-
-The selected CBF and COR genes were highlighted in the plot.
+A volcano plot was generated as an additional differential-expression visualization. Selected CBF and COR genes were highlighted to make the cold-response genes easier to identify.
 
 ```r
 important_genes <- c(
@@ -1092,7 +1105,13 @@ EnhancedVolcano(
 dev.off()
 ```
 
-The `FCcutoff = 1` setting was used only for visualization in the volcano plot. The formal DEG significance criterion remained `padj < 0.05`.
+The `FCcutoff = 1` setting was used only to visually categorize genes in the volcano plot. The statistical criterion used to define the main significant-DEG list remained:
+
+```text
+padj < 0.05
+```
+
+During analysis, I regenerated the volcano plot with selected cold-response genes labeled. The final command above overwrote the earlier version and corresponds to the figure shown below.
 
 Output:
 
@@ -1116,6 +1135,12 @@ For the required "one step past" analysis, I performed Gene Ontology Biological 
 library(clusterProfiler)
 library(enrichplot)
 library(org.At.tair.db)
+
+res_df$TAIR <- sub(
+  "^gene-",
+  "",
+  res_df$gene
+)
 
 background_genes <- res_df$TAIR[
   res_df$baseMean > 0
@@ -1185,22 +1210,6 @@ write.csv(
 Dotplots were generated with:
 
 ```r
-p_go_up <- dotplot(
-  go_up,
-  showCategory = 15
-) +
-  ggtitle(
-    "GO Biological Processes: Upregulated by Cold"
-  )
-
-ggsave(
-  "GO_BP_upregulated_dotplot.png",
-  p_go_up,
-  width = 9,
-  height = 7,
-  dpi = 300
-)
-
 p_go_down <- dotplot(
   go_down,
   showCategory = 15
@@ -1212,6 +1221,22 @@ p_go_down <- dotplot(
 ggsave(
   "GO_BP_downregulated_dotplot.png",
   p_go_down,
+  width = 9,
+  height = 7,
+  dpi = 300
+)
+
+p_go_up <- dotplot(
+  go_up,
+  showCategory = 15
+) +
+  ggtitle(
+    "GO Biological Processes: Upregulated by Cold"
+  )
+
+ggsave(
+  "GO_BP_upregulated_dotplot.png",
+  p_go_up,
   width = 9,
   height = 7,
   dpi = 300
@@ -1354,7 +1379,9 @@ Approximately **0.26–0.28%** were classified as `Ambiguous`.
 
 `Ambiguous` means that an aligned read overlapped more than one annotated feature, so featureCounts could not uniquely assign it to a single gene.
 
-Overall, I do not see a red flag in the featureCounts results. The assignment rate was approximately 96% in every sample, and all of the unassigned categories were low and consistent across replicates. A much lower assignment percentage, or one sample having very different proportions from the others, would make me investigate mapping quality, strandedness, annotation compatibility, or sample quality.
+Overall, I do not see a red flag in the featureCounts results. The assignment rate was approximately 96% in every sample, and all of the unassigned categories were low and consistent across replicates.
+
+A much lower assignment percentage, or one sample having very different proportions from the others, would make me investigate mapping quality, strandedness, annotation compatibility, or sample quality.
 
 ---
 
@@ -1405,6 +1432,12 @@ Differences in transcript isoforms, overlapping genes, or feature boundaries cou
 
 ## Main Output Files
 
+### Sample Metadata
+
+```text
+/lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/04_deseq2/sample_metadata.csv
+```
+
 ### Raw-Read MultiQC
 
 ```text
@@ -1417,7 +1450,7 @@ Differences in transcript isoforms, overlapping genes, or feature boundaries cou
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/mapping_multiqc/mapping_multiqc_report.html
 ```
 
-### samtools Stats Files
+### samtools Statistics
 
 ```text
 /lustre/isaac24/proj/UTK0505/mabdelmo/test4_rnaseq/02_star/Col_0h_rep1.samtools.stats.txt
