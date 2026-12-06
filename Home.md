@@ -1345,7 +1345,7 @@ Within the top 200 DEGs, I identified two CBF genes and two COR genes:
 
 All four genes had positive log2 fold changes and were therefore **upregulated after 3 h of cold stress**.
 
-The CBF genes showed especially strong induction, with log2 fold changes greater than 9, while COR47 and COR78 also showed clear increases in expression. This is consistent with activation of the CBF/COR cold-response pathway in *Arabidopsis thaliana*.
+The CBF genes showed especially strong induction, with log2 fold changes greater than 9, while COR47 and COR78 also showed clear increases in expression. This is consistent with activation of the CBF/COR cold-response pathway in *Arabidopsis thaliana*. These results are consistent with the cold-response data in Ding et al. (2022), where cold strongly induced CBF genes, and with the Figure 9 model in which the CPK28–NLP7 pathway promotes cold-induced transcriptional reprogramming.
 
 ---
 
